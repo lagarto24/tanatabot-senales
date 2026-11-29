@@ -1,0 +1,44 @@
+BACKTEST DE CARTERA (lógica en vivo, 1D) · 27 activos · 2026-11-29
+Corte datos no vistos: desde 2024-04-28 · comisiones 0,1% · "cap" = crecimiento arriesgando 1% por operación (orden de entrada)
+
+■ A. Antes (solo filtro BTC)
+   todo:        1803 ops · acierto 43% · PF 1.60 · neto  676.7R · media 0.38R · caída 53.7R · caída real 44.5R · cap +64473%
+   no vistos:    566 ops · acierto 43% · PF 1.56 · neto  197.1R · media 0.35R · caída 20.3R
+   último año:   209 ops · acierto 42% · PF 1.34 · neto   45.4R · media 0.22R · caída 20.3R
+   sin el 5% mejores: 371.2R
+   por estrategia: DON 992 ops PF 1.83 538R · SHC 93 ops PF 1.01 0R · VOL 86 ops PF 2.08 48R · RSI2 587 ops PF 1.22 78R · BOT 45 ops PF 1.49 13R
+
+■ AHORA. Filtro BTC + volatilidad 6% (como signals.ts)
+   todo:        1614 ops · acierto 43% · PF 1.62 · neto  628.8R · media 0.39R · caída 50.3R · caída real 45.8R · cap +40970%
+   no vistos:    507 ops · acierto 45% · PF 1.68 · neto  207.9R · media 0.41R · caída 14.9R
+   último año:   190 ops · acierto 43% · PF 1.45 · neto   53.8R · media 0.28R · caída 14.7R
+   sin el 5% mejores: 352.1R
+   por estrategia: DON 905 ops PF 1.82 489R · SHC 38 ops PF 1.28 6R · VOL 78 ops PF 1.90 38R · RSI2 555 ops PF 1.25 82R · BOT 38 ops PF 1.63 14R
+
+■ G. Actual + sin entrar si ATR > 5% del precio
+   todo:        1508 ops · acierto 43% · PF 1.65 · neto  610.5R · media 0.40R · caída 54.9R · caída real 45.7R · cap +34523%
+   no vistos:    458 ops · acierto 45% · PF 1.74 · neto  205.5R · media 0.45R · caída 13.3R
+   último año:   174 ops · acierto 44% · PF 1.50 · neto   54.9R · media 0.32R · caída 13.3R
+   sin el 5% mejores: 349.1R
+   por estrategia: DON 856 ops PF 1.90 500R · SHC 23 ops PF 0.89 -2R · VOL 65 ops PF 1.73 27R · RSI2 531 ops PF 1.22 71R · BOT 33 ops PF 1.76 14R
+
+■ G. Actual + sin entrar si ATR > 6% del precio
+   todo:        1614 ops · acierto 43% · PF 1.62 · neto  628.8R · media 0.39R · caída 50.3R · caída real 45.8R · cap +40970%
+   no vistos:    507 ops · acierto 45% · PF 1.68 · neto  207.9R · media 0.41R · caída 14.9R
+   último año:   190 ops · acierto 43% · PF 1.45 · neto   53.8R · media 0.28R · caída 14.7R
+   sin el 5% mejores: 352.1R
+   por estrategia: DON 905 ops PF 1.82 489R · SHC 38 ops PF 1.28 6R · VOL 78 ops PF 1.90 38R · RSI2 555 ops PF 1.25 82R · BOT 38 ops PF 1.63 14R
+
+■ G. Actual + sin entrar si ATR > 7.000000000000001% del precio
+   todo:        1692 ops · acierto 42% · PF 1.59 · neto  629.2R · media 0.37R · caída 52.9R · caída real 46.5R · cap +40717%
+   no vistos:    532 ops · acierto 43% · PF 1.58 · neto  192.9R · media 0.36R · caída 19.3R
+   último año:   201 ops · acierto 42% · PF 1.36 · neto   46.9R · media 0.23R · caída 19.3R
+   sin el 5% mejores: 340.7R
+   por estrategia: DON 945 ops PF 1.79 494R · SHC 50 ops PF 1.13 4R · VOL 84 ops PF 1.99 44R · RSI2 571 ops PF 1.22 75R · BOT 42 ops PF 1.50 12R
+
+■ H. Actual + ATR 6% + break-even +1.5R
+   todo:        1737 ops · acierto 40% · PF 1.63 · neto  605.7R · media 0.35R · caída 49.3R · caída real 50.4R · cap +33095%
+   no vistos:    544 ops · acierto 42% · PF 1.75 · neto  217.0R · media 0.40R · caída 21.5R
+   último año:   201 ops · acierto 43% · PF 1.51 · neto   59.1R · media 0.29R · caída 15.3R
+   sin el 5% mejores: 318.3R
+   por estrategia: DON 946 ops PF 1.87 447R · SHC 38 ops PF 1.38 7R · VOL 79 ops PF 2.07 42R · RSI2 636 ops PF 1.26 97R · BOT 38 ops PF 1.62 13R

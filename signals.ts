@@ -23,6 +23,7 @@ const MIN_FILTERS = 3; // de 4 filtros (ADX, RSI, MACD, volumen)
 const SL_ATR = 1.5;    // stop loss = 1.5 × ATR
 const TP_R = 2;        // riesgo:beneficio 1:2 (take profit = 2 × distancia al stop)
 const LEVERAGES = [5, 10]; // apalancamientos que se muestran en cada señal
+const MAX_ATR_PCT = 0.06; // 1D: no entrar si la volatilidad diaria (ATR) supera el 6% del precio
 
 type TF = (typeof TIMEFRAMES)[number];
 type Candle = { t: number; o: number; h: number; l: number; c: number; v: number };
@@ -871,6 +872,10 @@ async function scan(report = false) {
           if (Object.values(state.open).some((p) => p.sym === sym)) continue; // una sola operación por activo (LONG o SHORT)
           const e = st === "DON" ? donchianEntry(k, I) : st === "RSI2" ? rsi2Entry(k, I) : st === "RNG" ? rangeEntry(k, I) : st === "VOL" ? volEntry(k, I) : st === "BOT" ? bottomEntry(k, I) : st === "SHC" ? shortClearEntry(k, I) : emaEntry(k);
           if (!e) continue;
+          // Filtro de volatilidad (29/11/2026): no se entra en 1D si el ATR supera el 6% del precio (huecos y stops muy lejanos).
+          // Backtest de cartera con cierres realistas (cartera_resultados_7.txt), datos no vistos: PF 1.56 → 1.68, caída 20.3R → 14.9R,
+          // neto 197R → 208R; último año 45R → 54R. Robusto: con 5% también mejora, con 7% queda igual.
+          if (tf === "1d" && I.atr[k.length - 1] / last.c > MAX_ATR_PCT) { tags.push(`${st} ${e.side} descartada (volatilidad extrema)`); continue; }
           if (isCrypto && tf === "1d" && e.side === "LONG" && !btcBull) { tags.push(`${st} LONG descartada (BTC bajo su media de 200)`); continue; }
           tags.push(`${st} ${e.side} NUEVA`);
           if (report) continue;

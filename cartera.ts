@@ -56,7 +56,7 @@ for (const s of [...L.CRYPTO, ...L.STOCKS]) {
 
 // 3) Simulador de cartera (réplica de scan() en 1D)
 type Trade = { sym: string; strat: string; side: string; t: number; r: number; bars: number; tc?: number };
-type Variant = { name: string; crypto: string[]; stocks: string[]; donTP?: number | null; regime?: "c" | "s" | "cs"; regimeLongOnly?: boolean };
+type Variant = { name: string; crypto: string[]; stocks: string[]; donTP?: number | null; regime?: "c" | "s" | "cs"; regimeLongOnly?: boolean; be?: number; maxAtr?: number; regStrat?: Record<string, "c" | "s">; maxBars?: Record<string, number> };
 // Filtro de mercado: el índice de referencia (BTC para cripto, SPY para acciones) cierra sobre su media de 200 días
 const REG: Record<string, Map<number, boolean>> = {};
 for (const [ref, key] of [["BTCUSDT", "c"], ["SPY", "s"]] as const) { const k = DATA[ref], I0 = L.ind(k); REG[key] = new Map(k.map((c, i) => [Math.floor(c.t / 86400_000), i >= 200 && c.c > I0.s200[i]])); }
@@ -86,6 +86,11 @@ function runAsset(sym: string, v: Variant): Trade[] {
         const R = ((lg ? ex.price - pos.price : pos.price - ex.price) - FEE * pos.price) / risk;
         out.push({ sym, strat: pos.strat, side: pos.side, t: pos.t, r: R, bars: pos.bars, tc: k[n - 1].t }); pos = null;
       }
+      // V7: stop a break-even (entrada + comisión) cuando el máximo llega a +be R. Se aplica desde la vela siguiente (causal).
+      if (pos && v.be && !pos.tp0) { const x = k[n - 1], risk = Math.abs(pos.price - pos.sl), lg = pos.side === "LONG";
+        if (lg ? x.h >= pos.price + v.be * risk : x.l <= pos.price - v.be * risk) { pos.stop = lg ? Math.max(pos.stop, pos.price * (1 + FEE)) : Math.min(pos.stop, pos.price * (1 - FEE)); pos.tp0 = 1; } }
+      if (pos && v.maxBars?.[pos.strat] && pos.bars >= v.maxBars[pos.strat]) { const x = k[n - 1], lg = pos.side === "LONG", risk = Math.abs(pos.price - pos.sl);
+        out.push({ sym, strat: pos.strat, side: pos.side, t: pos.t, r: ((lg ? x.c - pos.price : pos.price - x.c) - FEE * pos.price) / risk, bars: pos.bars, tc: x.t }); pos = null; }
       continue; // la vela en que se cierra no abre otra (igual que el bot: la siguiente pasada ya es otra vela)
     }
     for (const st of strats) {
@@ -93,6 +98,8 @@ function runAsset(sym: string, v: Variant): Trade[] {
       if (!e) continue;
       const rk = sym.endsWith("USDT") ? "c" : "s";
       if (v.regime?.includes(rk) && e.side === "LONG" && !bull(rk, k[n - 1].t)) continue; // mercado bajista: no se compra
+      if (v.regStrat?.[st] && e.side === "LONG" && !bull(v.regStrat[st], k[n - 1].t)) continue;
+      if (v.maxAtr && I.atr[n - 1] / I.c[n - 1] > v.maxAtr) continue; // volatilidad extrema: hueco y stop lejos
       if (st === "DON" && v.donTP !== undefined) { const risk = e.price - e.sl; e = { ...e, tp: v.donTP === null ? undefined : e.price + v.donTP * risk }; }
       pos = { ...e, sym, tf: "1d", isCrypto: sym.endsWith("USDT"), lastBar: k[n - 1].t, bars: 0, stop: e.sl };
       break;
@@ -111,7 +118,12 @@ const fmtS = (x: ReturnType<typeof stats>) => `${String(x.n).padStart(4)} ops ·
 const ACT_C = ["DON", "VOL", "EMA", "BOT", "SHC"], ACT_S = ["DON", "RSI2", "VOL", "EMA", "BOT"];
 const NO_SHC = ACT_C.filter((x) => x !== "SHC");
 const NO_EMA_C = ACT_C.filter((x) => x !== "EMA"), NO_EMA_S = ACT_S.filter((x) => x !== "EMA");
-const VARIANTS: Variant[] = process.env.V6 ? [] : process.env.V5 ? [
+const VARIANTS: Variant[] = process.env.V7 ? (() => { const C = ["DON", "VOL", "BOT", "SHC"], S = ["DON", "RSI2", "VOL", "BOT"], C2 = ["DON", "VOL", "BOT"]; return [
+  { name: "A. Antes (solo filtro BTC)", crypto: C, stocks: S, regime: "c" },
+  { name: "AHORA. Filtro BTC + volatilidad 6% (como signals.ts)", crypto: C, stocks: S, regime: "c", maxAtr: 0.06 },
+  ...[0.05, 0.06, 0.07].map((m): Variant => ({ name: `G. Actual + sin entrar si ATR > ${m * 100}% del precio`, crypto: C, stocks: S, regime: "c", maxAtr: m })),
+  { name: "H. Actual + ATR 6% + break-even +1.5R", crypto: C, stocks: S, regime: "c", maxAtr: 0.06, be: 1.5 },
+]; })() : process.env.V6 ? [] : process.env.V5 ? [
   { name: "M2. Bot actual + filtro BTC en cripto", crypto: NO_EMA_C, stocks: NO_EMA_S, regime: "c" },
   { name: "N1. M2 + cruce dorado SMA50/200 (al final)", crypto: [...NO_EMA_C, "GC"], stocks: [...NO_EMA_S, "GC"], regime: "c" },
   { name: "N2. Solo cruce dorado SMA50/200", crypto: ["GC"], stocks: ["GC"] },
@@ -148,11 +160,12 @@ for (const v of VARIANTS) {
   const tr = syms.flatMap((s) => runAsset(s, v));
   const a = stats(tr), o = stats(tr.filter((x) => x.t >= cut)), y = stats(tr.filter((x) => x.t >= since1y));
   const sorted = [...tr].sort((p, q) => q.r - p.r), rest = sorted.slice(Math.ceil(tr.length * 0.05)).reduce((p, x) => p + x.r, 0);
-  rep.push(`■ ${v.name}`, `   todo:        ${fmtS(a)} · cap +${a.cap.toFixed(0)}%`, `   no vistos:   ${fmtS(o)}`, `   último año:  ${fmtS(y)}`, `   sin el 5% mejores: ${rest.toFixed(1)}R`);
+  const rdd = (t2: Trade[]) => { const s2 = [...t2].sort((p2, q2) => (p2.tc ?? 0) - (q2.tc ?? 0)); let e2 = 0, pk = 0, dd = 0; for (const x of s2) { e2 += x.r; pk = Math.max(pk, e2); dd = Math.max(dd, pk - e2); } return dd.toFixed(1); };
+  rep.push(`■ ${v.name}`, `   todo:        ${fmtS(a)} · caída real ${rdd(tr)}R · cap +${a.cap.toFixed(0)}%`, `   no vistos:   ${fmtS(o)}`, `   último año:  ${fmtS(y)}`, `   sin el 5% mejores: ${rest.toFixed(1)}R`);
   const by: Record<string, Trade[]> = {}; for (const x of tr) (by[x.strat] ??= []).push(x);
   rep.push("   por estrategia: " + Object.entries(by).map(([k2, t2]) => { const s2 = stats(t2); return `${k2} ${s2.n} ops PF ${s2.pf.toFixed(2)} ${s2.total.toFixed(0)}R`; }).join(" · "), "");
 }
-const txt = rep.join("\n"); writeFileSync(join(import.meta.dir, process.env.V5 ? "cartera_resultados_5.txt" : process.env.V4 ? "cartera_resultados_4.txt" : process.env.V3 ? "cartera_resultados_3.txt" : process.env.V2 ? "cartera_resultados_2.txt" : "cartera_resultados.txt"), txt); console.log(txt);
+const txt = rep.join("\n"); writeFileSync(join(import.meta.dir, process.env.V7 ? "cartera_resultados_7.txt" : process.env.V5 ? "cartera_resultados_5.txt" : process.env.V4 ? "cartera_resultados_4.txt" : process.env.V3 ? "cartera_resultados_3.txt" : process.env.V2 ? "cartera_resultados_2.txt" : "cartera_resultados.txt"), txt); console.log(txt);
 
 // ═══ V6 · Diversificación al estilo Ray Dalio ("Santo Grial": muchas apuestas poco correlacionadas) ═══
 // Las criptos se mueven casi a la vez: se limita cuántas operaciones cripto puede haber abiertas a la vez.
