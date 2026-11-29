@@ -45,19 +45,25 @@
     }
   },
   "newsCache": {
-    "at": 1795909466431,
+    "at": 1795931222567,
     "ev": [
       {
-        "t": 1795613400000,
-        "title": "Core PCE Price Index m/m",
+        "t": 1796391000000,
+        "title": "Average Hourly Earnings m/m",
         "forecast": "0.3%",
-        "previous": "0.3%"
+        "previous": "0.4%"
       },
       {
-        "t": 1795613400000,
-        "title": "Prelim GDP q/q",
-        "forecast": "3.5%",
-        "previous": "3.4%"
+        "t": 1796391000000,
+        "title": "Non-Farm Employment Change",
+        "forecast": "92K",
+        "previous": "165K"
+      },
+      {
+        "t": 1796391000000,
+        "title": "Unemployment Rate",
+        "forecast": "4.1%",
+        "previous": "4.1%"
       }
     ]
   },
