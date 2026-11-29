@@ -82,7 +82,8 @@ async function sendTelegram(text: string, to?: { chat: string; thread?: number }
         const err = await r.text();
         console.error("Telegram error:", r.status, err);
         if (r.status === 400 && html) { html = false; continue; } // formato no válido → texto plano
-        if (r.status < 500 && r.status !== 429) break;
+        if (r.status === 429) { const ra = +(err.match(/"retry_after":(\d+)/)?.[1] ?? 5); await Bun.sleep(Math.min(ra, 60) * 1000); continue; }
+        if (r.status < 500) break;
       } catch (e) {
         console.error(`Telegram fallo de red (intento ${attempt}):`, (e as Error).message);
       }
@@ -122,6 +123,13 @@ async function fetchHyperliquid(coin: string, tf: TF): Promise<Candle[]> {
   if (!r.ok) throw new Error(`Hyperliquid HTTP ${r.status}`);
   const rows: any[] = await r.json();
   return rows.filter((x) => x.T < now).map((x) => ({ t: x.t, o: +x.o, h: +x.h, l: +x.l, c: +x.c, v: +x.v }));
+}
+// Precio 24 h de Binance con host de respaldo (api.binance.com bloquea los servidores de EE.UU., como los de GitHub)
+async function binanceTicker(sym: string): Promise<{ p: number; c: number } | null> {
+  for (let a = 0; a < 2; a++) for (const host of BINANCE_HOSTS) {
+    try { const r = await fetch(`${host}/api/v3/ticker/24hr?symbol=${sym}`); if (!r.ok) continue; const j: any = await r.json(); if (j.lastPrice) return { p: +j.lastPrice, c: +j.priceChangePercent }; } catch {}
+  }
+  return null;
 }
 const fetchCrypto = (sym: string, tf: TF) => (HYPERLIQUID[sym] ? fetchHyperliquid(HYPERLIQUID[sym], tf) : fetchBinance(sym, tf));
 
@@ -478,9 +486,10 @@ function track(p: Position, k: Candle[], I: ReturnType<typeof ind>): { msgs: str
     const x = k[m];
     p.lastBar = x.t; p.bars++;
     if (L ? x.l <= p.stop : x.h >= p.stop) {
-      return done(p.stop, p.stop === p.sl ? "el precio tocó el stop loss" : "el precio tocó el stop que fuimos subiendo");
+      const fill = L ? Math.min(p.stop, x.o) : Math.max(p.stop, x.o); // hueco de apertura: se sale al precio real, no al stop
+      return done(fill, p.stop === p.sl ? "el precio tocó el stop loss" : "el precio tocó el stop que fuimos subiendo");
     }
-    if (p.tp && (L ? x.h >= p.tp : x.l <= p.tp)) { return done(p.tp, "🎯 se alcanzó el objetivo (take profit)"); }
+    if (p.tp && (L ? x.h >= p.tp : x.l <= p.tp)) { return done(L ? Math.max(p.tp, x.o) : Math.min(p.tp, x.o), "🎯 se alcanzó el objetivo (take profit)"); }
     if (legacy && p.strat === "RSI2" && x.c > I.s5[m]) { return done(x.c, "el precio rebotó sobre su media de 5 días (fin del rebote)"); }
     // SHORT Donchian: cerrar en la caída grande (RSI14 < 30). En backtest 1D cripto: PF 1.14 → 1.24 y caída máxima 35.6R → 19.0R
     if (legacy && p.strat === "DON" && !L && I.r14[m] < 30) { return done(x.c, "RSI por debajo de 30: fin de la caída"); }
@@ -721,7 +730,7 @@ async function marketOpens(state: { opens?: Record<string, string>; open: Record
     // ¿ya cotiza hoy? (si no, puede ser festivo o el dato aún no se ha actualizado)
     const openedToday = ref && Date.now() - ref.t < 40 * 60_000 && ref.t > Date.now() - (since + 5) * 60_000;
     if (!openedToday && !forced) { if (since >= 40) (state.opens ??= {})[mk.key] = lp.date; continue; }
-    const btc = await (async () => { for (let a = 0; a < 3; a++) try { const j: any = await (await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT")).json(); return { p: +j.lastPrice, c: +j.priceChangePercent }; } catch { await Bun.sleep(1500); } return null; })();
+    const btc = await binanceTicker("BTCUSDT");
     const gold = await quote("GC=F");
     const today = news.filter((e) => new Date(e.t).toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" }) === new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" }) && e.t > Date.now() - 3600_000);
     const open = Object.values(state.open);
@@ -747,7 +756,7 @@ async function weekendBrief(state: { opens?: Record<string, string>; open: Recor
   if (lp.min >= 9 * 60 && lp.min < 9 * 60 + 45 && state.opens?.WKND !== lp.date) {
     const rows: string[] = [];
     for (const [s, n] of [["BTCUSDT", "Bitcoin"], ["ETHUSDT", "Ethereum"], ["SOLUSDT", "Solana"]] as const) {
-      try { const j: any = await (await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${s}`)).json(); rows.push(`• ${n}: <b>${big(+j.lastPrice)}</b> ${+j.priceChangePercent >= 0 ? "🟢 +" : "🔴 "}${(+j.priceChangePercent).toFixed(2)}% (24 h)`); } catch {}
+      const t = await binanceTicker(s); if (t) rows.push(`• ${n}: <b>${big(t.p)}</b> ${t.c >= 0 ? "🟢 +" : "🔴 "}${t.c.toFixed(2)}% (24 h)`);
     }
     try { const k = await fetchHyperliquid("HYPE", "1d"); const a = k.at(-1)!, b = k.at(-2)!; rows.push(`• HYPE: <b>${big(a.c)}</b> ${chg(a.c, b.c)} (desde el cierre de ayer)`); } catch {}
     const open = Object.values(state.open);
@@ -879,7 +888,8 @@ async function scan(report = false) {
   if (!report) await marketOpens(state, news, (m) => sendTelegram(m, newsTo()));
   if (!report) await weekendBrief(state, (m) => sendTelegram(m, newsTo()));
   if (!report) { const day = agendaDue(state); if (day) { const m = agendaMessage(news, day); if (!m || (await sendTelegram(m, newsTo()))) state.lastAgenda = day; } }
-  if (!report) { const wk = weeklyDue(state); if (wk) { await sendTelegram(summaryMessage(state)); state.lastWeekly = wk; sent++; } }
+  if (!report) { const wk = weeklyDue(state); if (wk && (await sendTelegram(summaryMessage(state)))) { state.lastWeekly = wk; sent++; } }
+  if (state.history && state.history.length > 500) state.history = state.history.slice(-500);
   saveState(state);
   console.log(new Date().toLocaleString(), `— mensajes enviados: ${sent} · posiciones abiertas: ${Object.keys(state.open).length}`);
   console.log(lines.join("\n"));
@@ -942,6 +952,6 @@ else if (args.includes("--sample")) {
 } else if (args.includes("--report")) await scan(true);
 else if (args.includes("--once")) await scan(); // el scalping funciona ahora en su propio repositorio (lagarto24/rearme)
 else {
-  await sendTelegram(`✅ <b>Bot de señales activo</b>\nVigilando ${CRYPTO.length} criptos y ${STOCKS.length} acciones en 1h, 4h y 1D.`);
+  await sendTelegram(`✅ <b>Bot de señales activo</b>\nVigilando ${CRYPTO.length} criptos y ${STOCKS.length} acciones en ${TIMEFRAMES.map((t) => t.toUpperCase()).join(" y ")}.`);
   while (true) { await scan(); await Bun.sleep(CHECK_EVERY_MIN * 60_000); }
 }
