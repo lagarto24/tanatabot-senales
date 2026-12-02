@@ -45,7 +45,7 @@
     }
   },
   "newsCache": {
-    "at": 1796149643935,
+    "at": 1796171485483,
     "ev": [
       {
         "t": 1796391000000,
@@ -56,7 +56,7 @@
       {
         "t": 1796391000000,
         "title": "Non-Farm Employment Change",
-        "forecast": "94K",
+        "forecast": "92K",
         "previous": "165K"
       },
       {
