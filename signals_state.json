@@ -70,7 +70,10 @@
   "resultsDone": [
     "Core CPI m/m|1794317400000",
     "CPI m/m|1794317400000",
-    "PPI m/m|1794576600000"
+    "PPI m/m|1794576600000",
+    "Average Hourly Earnings m/m|1796391000000",
+    "Non-Farm Employment Change|1796391000000",
+    "Unemployment Rate|1796391000000"
   ],
   "history": [
     {
