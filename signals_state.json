@@ -45,25 +45,55 @@
     }
   },
   "newsCache": {
-    "at": 1796520388104,
+    "at": 1796542210119,
     "ev": [
       {
-        "t": 1796391000000,
-        "title": "Average Hourly Earnings m/m",
-        "forecast": "0.3%",
+        "t": 1796842800000,
+        "title": "Federal Funds Rate",
+        "forecast": "4.25%",
+        "previous": "4.00%"
+      },
+      {
+        "t": 1796842800000,
+        "title": "FOMC Economic Projections",
+        "forecast": "",
+        "previous": ""
+      },
+      {
+        "t": 1796842800000,
+        "title": "FOMC Statement",
+        "forecast": "",
+        "previous": ""
+      },
+      {
+        "t": 1796844600000,
+        "title": "FOMC Press Conference",
+        "forecast": "",
+        "previous": ""
+      },
+      {
+        "t": 1796909400000,
+        "title": "Core CPI m/m",
+        "forecast": "0.2%",
+        "previous": "0.3%"
+      },
+      {
+        "t": 1796909400000,
+        "title": "Core CPI y/y",
+        "forecast": "2.9%",
+        "previous": "2.6%"
+      },
+      {
+        "t": 1796909400000,
+        "title": "CPI m/m",
+        "forecast": "-0.1%",
         "previous": "0.4%"
       },
       {
-        "t": 1796391000000,
-        "title": "Non-Farm Employment Change",
-        "forecast": "92K",
-        "previous": "165K"
-      },
-      {
-        "t": 1796391000000,
-        "title": "Unemployment Rate",
-        "forecast": "4.1%",
-        "previous": "4.1%"
+        "t": 1796909400000,
+        "title": "CPI y/y",
+        "forecast": "3.7%",
+        "previous": "3.7%"
       }
     ]
   },
